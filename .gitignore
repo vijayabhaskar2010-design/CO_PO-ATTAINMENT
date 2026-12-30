@@ -1,0 +1,8 @@
+.env
+.env.local
+server/data/
+server/*.exe
+node_modules/
+.next/
+dist/
+out/

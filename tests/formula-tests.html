@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>SRIT NBA 2024 — Formula Verification Tests</title>
+  <link rel="stylesheet" href="../styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <h2>NBA 2024 UG Tier-I Formula Verification Suite</h2>
+          <p class="card-subtitle">Compares <code>program-engine.js</code> outputs against a hand-calculated reference dataset</p>
+        </div>
+        <span id="testSummaryBadge" class="status-pill">Running...</span>
+      </div>
+      <div id="testResultsHost"></div>
+    </div>
+  </div>
+  <script src="../program-engine.js"></script>
+  <script>
+    (() => {
+      const PE = window.PROGRAM_ENGINE;
+      const results = [];
+
+      function assertEq(name, actual, expected, formulaNote) {
+        const pass = actual === expected;
+        results.push({ name, actual, expected, pass, formulaNote });
+      }
+
+      const settings = { coLevel3MinPct: 70, coLevel2MinPct: 60, coLevel1MinPct: 50 };
+
+      // 1. Thresholds -> CO Levels
+      assertEq('CO1 CIE Level (72% >= 70%)', PE.pctToCoLevel(72, settings), 3, 'L3 if >= 70%');
+      assertEq('CO1 SEE Level (64% >= 60%)', PE.pctToCoLevel(64, settings), 2, 'L2 if >= 60%');
+      assertEq('CO2 CIE Level (55% >= 50%)', PE.pctToCoLevel(55, settings), 1, 'L1 if >= 50%');
+      assertEq('CO2 SEE Level (45% < 50%)', PE.pctToCoLevel(45, settings), 0, '0 if < 50%');
+
+      // 2. CO Direct & Overall
+      const co1Direct = PE.computeCoDirect(3, 2, 0.3, 0.7);
+      assertEq('CO1 Direct (0.3*3 + 0.7*2)', co1Direct, 2.30, 'w_cie*CIE + w_see*SEE');
+      const co1Overall = PE.computeCoOverall(co1Direct, 2.50, 0.8, 0.2);
+      assertEq('CO1 Overall (0.8*2.30 + 0.2*2.50)', co1Overall, 2.34, 'w_d*Direct + w_i*Indirect');
+
+      const co2Direct = PE.computeCoDirect(1, 0, 0.3, 0.7);
+      assertEq('CO2 Direct (0.3*1 + 0.7*0)', co2Direct, 0.30, '0.30');
+      const co2Overall = PE.computeCoOverall(co2Direct, 2.00, 0.8, 0.2);
+      assertEq('CO2 Overall (0.8*0.30 + 0.2*2.00)', co2Overall, 0.64, '0.64');
+
+      // 3. Course PO_j = sum(CO_i * M_ij) / sum(M_ij)
+      const coVals = { CO1: co1Overall, CO2: co2Overall };
+      const c1Po1 = PE.computeCourseOutcomeFromCos(coVals, { CO1: 3, CO2: 2 });
+      assertEq('Course1 PO1 ((2.34*3 + 0.64*2)/5)', c1Po1.value, 1.66, '8.30 / 5 = 1.66');
+      const c1Po2 = PE.computeCourseOutcomeFromCos(coVals, { CO1: 2, CO2: 0 });
+      assertEq('Course1 PO2 ((2.34*2)/2)', c1Po2.value, 2.34, 'ignores M=0');
+      const c1Po3 = PE.computeCourseOutcomeFromCos(coVals, { CO1: 0, CO2: 0 });
+      assertEq('Course1 PO3 (unmapped = null)', c1Po3.value, null, 'blank when unmapped');
+
+      // 4. Program Rollup Tables 3.8.1, 3.8.2, 3.8.3 (Simple & Credit-Weighted)
+      const program = { psos: [{ id: 'PSO1' }] };
+      const submissions = [
+        {
+          id: 's1', course_id: 'c1', semester: 'V', course_code: '23EEE501', course_title: 'Course 1', credits: 3,
+          po_pso_results: [
+            { outcome_code: 'PO1', overall_val: 1.66 },
+            { outcome_code: 'PO2', overall_val: 2.34 },
+          ],
+        },
+        {
+          id: 's2', course_id: 'c2', semester: 'V', course_code: '23EEE502', course_title: 'Course 2', credits: 4,
+          po_pso_results: [
+            { outcome_code: 'PO1', overall_val: 2.26 },
+            { outcome_code: 'PO3', overall_val: 1.80 },
+          ],
+        },
+      ];
+      const surveys = [
+        { id: 'sv1', name: 'Graduate Exit Survey', survey_type: 'graduate_exit', respondents: 100, scale_max: 3, scores: { PO1: 2.40, PO2: 2.60, PO3: 2.10 } },
+        { id: 'sv2', name: 'Alumni Survey', survey_type: 'alumni', respondents: 40, scale_max: 3, scores: { PO1: 2.20, PO2: 2.20 } },
+      ];
+
+      const simpleRollup = PE.computeProgramRollup({
+        program,
+        settings: { direct_weight: 0.8, indirect_weight: 0.2, po_target: 2.0, averaging_mode: 'simple' },
+        submissions,
+        surveys,
+      });
+
+      assertEq('3.8.1 Simple Direct PO1 ((1.66+2.26)/2)', simpleRollup.directSummary.PO1.effectiveVal, 1.96, '1.96');
+      assertEq('3.8.1 Simple Direct PO2 (blank excluded)', simpleRollup.directSummary.PO2.effectiveVal, 2.34, '2.34 (not 1.17)');
+      assertEq('3.8.1 Simple Direct PO3 (blank excluded)', simpleRollup.directSummary.PO3.effectiveVal, 1.80, '1.80');
+      assertEq('3.8.2 Indirect PO1 ((2.40+2.20)/2)', simpleRollup.indirectSummary.PO1.effectiveVal, 2.30, '2.30');
+      assertEq('3.8.3 Overall PO1 (0.8*1.96 + 0.2*2.30)', simpleRollup.overallTable.PO1.overall, 2.03, '2.028 -> 2.03');
+      assertEq('3.8.3 Gap PO1 (2.00 - 2.03)', simpleRollup.overallTable.PO1.gap, -0.03, '-0.03');
+      assertEq('3.8.3 Status PO1', simpleRollup.overallTable.PO1.status, 'Met', 'Gap <= 0');
+      assertEq('3.8.3 Overall PO3 (0.8*1.80 + 0.2*2.10)', simpleRollup.overallTable.PO3.overall, 1.86, '1.86');
+      assertEq('3.8.3 Gap PO3 (2.00 - 1.86)', simpleRollup.overallTable.PO3.gap, 0.14, '0.14');
+      assertEq('3.8.3 Status PO3 (Flagged)', simpleRollup.overallTable.PO3.status, 'Not met', 'Gap > 0');
+
+      const cwRollup = PE.computeProgramRollup({
+        program,
+        settings: { direct_weight: 0.8, indirect_weight: 0.2, po_target: 2.0, averaging_mode: 'credit_weighted' },
+        submissions,
+        surveys,
+      });
+      assertEq('3.8.1 Credit-Weighted PO1 ((3*1.66 + 4*2.26)/7)', cwRollup.directSummary.PO1.effectiveVal, 2.00, '14.02 / 7 = 2.00');
+
+      // 5. Criterion 8.4 API Calculator
+      const apiVal = PE.computeAcademicPerformanceIndex({ meanCgpa: 7.80, successfulStudents: 142, appearedStudents: 150 });
+      assertEq('8.4 API (7.80 * 142 / 150)', apiVal, 7.38, '7.384 -> 7.38');
+
+      const passed = results.filter((r) => r.pass).length;
+      const badge = document.getElementById('testSummaryBadge');
+      badge.textContent = `${passed} / ${results.length} PASSED`;
+      badge.className = `status-pill ${passed === results.length ? 'status-met' : 'status-not-met'}`;
+
+      document.getElementById('testResultsHost').innerHTML = `
+        <table>
+          <thead><tr><th>Test Case</th><th class="text-center">Expected</th><th class="text-center">Actual</th><th>Formula</th><th class="text-center">Result</th></tr></thead>
+          <tbody>
+            ${results.map((r) => `
+              <tr>
+                <td><strong>${r.name}</strong></td>
+                <td class="text-center mono">${r.expected}</td>
+                <td class="text-center mono">${r.actual}</td>
+                <td style="font-size:12px">${r.formulaNote}</td>
+                <td class="text-center"><span class="status-pill ${r.pass ? 'status-met' : 'status-not-met'}">${r.pass ? 'PASS' : 'FAIL'}</span></td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      `;
+      window.__FORMULA_TEST_SUMMARY = { total: results.length, passed, failed: results.length - passed };
+    })();
+  </script>
+</body>
+</html>

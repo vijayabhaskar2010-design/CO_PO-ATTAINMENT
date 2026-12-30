@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SRIT — CO–PO Attainment &amp; Syllabus AI Studio</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="topbar no-print">
+      <div class="topbar-brand">
+        <img src="assets/srit-logo.png" alt="Srinivasa Ramanujan Institute of Technology" class="brand-logo" />
+        <div class="brand-divider"></div>
+        <div>
+          <h1>CO–PO Attainment &amp; Syllabus AI Studio</h1>
+          <p class="brand-sub">Standard NBA Format (11 POs &middot; Syllabus &amp; CO Mapping &middot; CIE + CAA + SEE + Indirect Survey)</p>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <button class="btn btn-outline" id="btnOpenFormulas" title="View NBA 2024 Tier-I SAR Formulas">Formulas</button>
+        <button class="btn btn-ghost" id="btnLoadSample" title="Load sample dataset">Load Sample Data</button>
+        <button class="btn btn-ghost" id="btnResetBlank" title="Reset to blank course template">New Blank Course</button>
+        <label class="btn btn-ghost file-btn" title="Import saved JSON project">
+          Import JSON
+          <input type="file" id="inputImportJson" accept=".json" hidden />
+        </label>
+        <button class="btn btn-secondary" id="btnExportJson" title="Download project state as JSON">Save JSON</button>
+        <button class="btn btn-primary" id="btnExportExcel" title="Download Complete 8-Sheet NBA Workbook (.xlsx)">Export Excel</button>
+        <button class="btn btn-accent" id="btnPrintReport" title="Print or Save as PDF">Print / PDF</button>
+      </div>
+    </header>
+
+    <!-- Authenticated User & Role Strip -->
+    <section class="portal-user-strip no-print" id="portalUserStrip" hidden></section>
+
+    <!-- Top-Level Program Module Navigation -->
+    <nav class="module-nav no-print" id="moduleNav" aria-label="Program modules" hidden></nav>
+
+    <!-- Color Legend Bar (Manual Entry vs Automatic Computed) -->
+    <section class="color-legend-bar no-print" id="colorLegendBar" hidden></section>
+
+    <!-- Authentication & First-Login Gate -->
+    <section id="authGateHost" class="no-print"></section>
+
+    <!-- Existing Course Studio Workspace (Preserved 100%) -->
+    <div id="courseStudioWorkspace" hidden>
+      <!-- Live KPI Strip -->
+      <section class="kpi-strip no-print" id="kpiStrip"></section>
+
+      <!-- Navigation Tabs -->
+      <nav class="tab-nav no-print" id="tabNav" aria-label="Workflow steps">
+        <button class="tab-btn active" data-tab="course">
+          <span class="tab-step">1</span>
+          <span>Course, Rubrics &amp; Terms</span>
+        </button>
+        <button class="tab-btn" data-tab="mapping">
+          <span class="tab-step">2</span>
+          <span>COs &amp; Syllabus–PO Mapping</span>
+        </button>
+        <button class="tab-btn" data-tab="direct">
+          <span class="tab-step">3</span>
+          <span>CIE, CAA, SEE &amp; Evidence</span>
+        </button>
+        <button class="tab-btn" data-tab="indirect">
+          <span class="tab-step">4</span>
+          <span>Indirect Survey (CES)</span>
+        </button>
+        <button class="tab-btn" data-tab="attainment">
+          <span class="tab-step">5</span>
+          <span>CO &amp; PO Attainment</span>
+        </button>
+        <button class="tab-btn" data-tab="report">
+          <span class="tab-step">6</span>
+          <span>Download Report</span>
+        </button>
+      </nav>
+
+      <!-- Main Dynamic Content -->
+      <main class="main-content" id="mainContent">
+        <section id="tab-course" class="tab-panel active"></section>
+        <section id="tab-mapping" class="tab-panel"></section>
+        <section id="tab-direct" class="tab-panel"></section>
+        <section id="tab-indirect" class="tab-panel"></section>
+        <section id="tab-attainment" class="tab-panel"></section>
+        <section id="tab-report" class="tab-panel"></section>
+      </main>
+    </div>
+
+    <!-- Program-Level Modules Host (Batch Status, Program Attainment, Criterion 8, Settings, Admin) -->
+    <section id="portalModuleHost" hidden></section>
+  </div>
+
+  <!-- Formulas Reference Drawer -->
+  <div class="modal-backdrop no-print" id="formulasDrawer" hidden>
+    <div class="modal-card" style="max-width:780px" role="dialog" aria-modal="true">
+      <div class="modal-header">
+        <h3>NBA 2024 UG Tier-I SAR — Formulas Reference</h3>
+        <button class="icon-btn" id="btnCloseFormulas" aria-label="Close formulas">&times;</button>
+      </div>
+      <div class="modal-body" id="formulasDrawerBody"></div>
+    </div>
+  </div>
+
+  <!-- Modal for Excel/CSV Paste & Import -->
+  <div class="modal-backdrop no-print" id="modalBackdrop" hidden>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+      <div class="modal-header">
+        <h3 id="modalTitle">Import Data</h3>
+        <button class="icon-btn" id="btnCloseModal" aria-label="Close modal">&times;</button>
+      </div>
+      <div class="modal-body" id="modalBody"></div>
+      <div class="modal-footer" id="modalFooter"></div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div class="toast no-print" id="toast" hidden></div>
+
+  <script src="data.js"></script>
+  <script src="engine.js"></script>
+  <script src="program-engine.js"></script>
+  <script src="xlsx-lite.js"></script>
+  <script src="ai-mapper.js"></script>
+  <script src="app.js"></script>
+  <script src="portal.js"></script>
+</body>
+</html>
